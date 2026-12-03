@@ -328,6 +328,16 @@ class VibeACPProfile(ProviderProfile):
         os.environ.setdefault("VIBE_HOME", DEFAULT_VIBE_HOME)
         client_kwargs.setdefault("command", "vibe-acp")
         client_kwargs.setdefault("base_url", "acp://vibe")
+        # Durcissement (cf. docs/SECURITY-NOTES.md) : une commande relative est
+        # résolue via PATH — un PATH contrôlé par un tiers permet la substitution
+        # du binaire. On avertit ; l'opérateur épingle avec VIBE_ACP_BIN/VIBE_ACP_COMMAND.
+        command = str(client_kwargs.get("command") or "")
+        if command and not os.path.isabs(command):
+            logger.warning(
+                "vibe-acp : commande %r résolue via PATH — épinglez un chemin absolu "
+                "(VIBE_ACP_BIN ou HERMES_VIBE_ACP_COMMAND) pour éviter toute substitution.",
+                command,
+            )
         return _vibe_client_class()(**client_kwargs)
 
     def discover_models(self, **kwargs: Any) -> list[dict[str, Any]] | None:

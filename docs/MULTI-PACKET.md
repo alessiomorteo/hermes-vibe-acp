@@ -85,8 +85,9 @@ Exemple concret de criteria pour un paquet :
 
 ## Échappatoires et garde-fous
 
-- `VIBE_FAST=1` dans l'environnement du hook court-circuite la gate (usage
-  humain ponctuel, jamais dans un flux delegué).
+- `VIBE_FAST=1` + marqueur `fast-ok` dans le dossier du gate court-circuite la
+  gate (usage humain ponctuel, jamais dans un flux délégué) ; le bypass est
+  journalisé `WARNING` (cf. docs/SECURITY-NOTES.md).
 - La concurrence des subagents est bornée par `max_concurrent_subagents`
   (défaut 32) — pour un forfait à quota, quelques paquets simultanés suffisent.
 - Le hook est **fail-closed** : toute exception interne produit un deny ;

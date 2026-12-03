@@ -32,9 +32,9 @@
    Le fail-closed est donc porté par `hooks/revgate-hook.py` : toute exception
    interne produit `deny` avec exit 0 ; le script ne sort jamais en non-zéro.
 3. Après 3 retries d'un même tour, le tour est **forcé** : le gate bloque la
-   conclusion mais ne peut pas wedge une session. Un modèle peut donc épuiser le
-   budget en refusant d'appeler le reviewer (cas testé) ; un durcissement
-   éventuel passe par un hook `post_llm` strict ou un contrôle hors vibe.
+   conclusion mais ne peut pas wedge une session. **Couvert en 0.3.0** par le hook
+   `revgate-llm` (`post_llm`, strict) : quand le budget post_agent est épuisé pour
+   la session, le verdict est ré-exigé au niveau LLM (cf. docs/SECURITY-NOTES.md).
 
 ## Utilisation
 
@@ -52,8 +52,11 @@ Preuves : `$REVGATE_DIR/hook.log` (décisions horodatées), `review-verdict.json
 
 ## Escape-hatch
 
-`VIBE_FAST=1` dans l'environnement de `vibe-acp` (donc du hook) ⇒ allow immédiat,
-0 appel reviewer. Pour les one-shots où le review n'est pas voulu.
+`VIBE_FAST=1` dans l'environnement de `vibe-acp` (donc du hook) + le marqueur
+`fast-ok` dans le dossier du gate ⇒ allow immédiat, 0 appel reviewer, bypass
+journalisé `WARNING` dans `hook.log`. Créez le marqueur explicitement :
+`scripts/revgate-init.sh --allow-fast` (supprimé à chaque ré-armement du gate).
+Sans marqueur, `VIBE_FAST=1` est REFUSÉ sur un gate armé.
 
 ## Limite connue
 

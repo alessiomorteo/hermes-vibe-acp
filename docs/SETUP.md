@@ -53,9 +53,13 @@ Pour laisser vibe travailler sans supervision : `VIBE_ACP_APPROVAL=allow`, ou
 ## 4. Gate de review (optionnel)
 
 ```bash
-bash scripts/revgate-init.sh        # cree le dossier criteria/verdicts
-# edite criteria.md, lance vibe via Hermes ; VIBE_FAST=1 pour court-circuiter
+bash scripts/revgate-init.sh        # cree le dossier criteria/verdicts (0700)
+# edite criteria.md, lance vibe via Hermes
+# VIBE_FAST=1 necessite en plus : bash scripts/revgate-init.sh --allow-fast
 ```
+
+Dossier du gate par defaut : `${XDG_STATE_HOME:-~/.local/state}/revgate` (prive,
+0700) — plus `/tmp/revgate`. Durcissements detailles : [SECURITY-NOTES.md](SECURITY-NOTES.md).
 
 Contrat complet et limites connues : docs/REVIEW-GATE.md et la section
 « Faits vérifiés & pièges » de SPEC.md.

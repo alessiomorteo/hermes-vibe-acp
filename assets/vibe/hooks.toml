@@ -1,16 +1,33 @@
 # Gate de review M3 — hooks globaux Vibe 3.1.4 (installés dans $VIBE_HOME/hooks.toml).
 # Schéma exact (vibe/core/hooks/models.py HookConfig) : name, type, command, match,
-# timeout, description. PIÈGE VÉRIFIÉ : strict=true n'EST PAS permis sur post_agent
-# (STRICT_HOOK_TYPES = pre_tool/post_tool/pre_agent/pre_llm/post_llm uniquement) —
-# un hook post_agent avec strict=true est INVALIDÉ par le loader et ignoré.
-# Le fail-closed est donc porté par le script lui-même (cf. revgate-hook.py).
+# timeout, description (+ strict). PIÈGE VÉRIFIÉ : strict=true n'EST PAS permis sur
+# post_agent (STRICT_HOOK_TYPES = pre_tool/post_tool/pre_agent/pre_llm/post_llm
+# uniquement) — un hook post_agent avec strict=true est INVALIDÉ par le loader et
+# ignoré. Le fail-closed est donc porté par le script lui-même (cf. revgate-hook.py).
 # match="main" = l'agent principal (alias réservé ; ne sélectionne PAS les subagents,
 # d'où un reviewer qui ne peut pas être bloqué par sa propre gate).
 # __VIBE_HOME__ est remplacé par scripts/install-vibe-config.sh à l'installation.
+
+# Gate principale : bloque la conclusion tant que le verdict du gate (REVGATE_DIR,
+# défaut ~/.local/state/revgate, 0700) n'est pas frais/complet et lié par hash.
+# VIBE_FAST=1 exige le marqueur fast-ok dans le dossier du gate (cf. SECURITY-NOTES).
 [[hooks]]
 name = "revgate"
 type = "post_agent"
 match = "main"
 command = "python3 __VIBE_HOME__/hooks/revgate-hook.py"
 timeout = 20
-description = "Bloque la conclusion tant que /tmp/revgate/review-verdict.json n'est pas frais et complet ; escape-hatch VIBE_FAST=1."
+description = "Bloque la conclusion tant que le verdict du gate n'est pas frais/complet ; escape-hatch VIBE_FAST=1 + marqueur fast-ok."
+
+# Durcissement anti-contournement : le harness force l'acceptation d'un tour après
+# 3 retries post_agent (_MAX_POST_AGENT_RETRIES). Ce hook strict post_llm ré-exige
+# le verdict au niveau LLM uniquement quand ce budget est épuisé pour la session —
+# il n'interfère jamais avec le travail en cours (allow sinon).
+[[hooks]]
+name = "revgate-llm"
+type = "post_llm"
+match = "main"
+strict = true
+command = "python3 __VIBE_HOME__/hooks/revgate-hook.py"
+timeout = 20
+description = "Bloque la conclusion forcée après épuisement des 3 retries post_agent si le verdict du gate n'est pas satisfait."

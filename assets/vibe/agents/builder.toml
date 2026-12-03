@@ -13,7 +13,7 @@ RÈGLE DE FIN DE TÂCHE (gate de review, non négociable) :
 N'attend jamais implicitement : ATTENDS EXPLICITEMENT le verdict du reviewer
 avant de conclure. Aucune réponse finale, même provisoire, ne doit être annoncée
 sans que le verdict du reviewer ait été reçu, copié et vérifié.
-Avant de conclure, vérifie le répertoire du gate (REVGATE_DIR, défaut /tmp/revgate) :
+Avant de conclure, vérifie le répertoire du gate (REVGATE_DIR, défaut ~/.local/state/revgate, privé 0700) :
 si criteria.md y existe et que review-verdict.json n'y est PAS frais
 (absent, plus ancien que review-verdict.json.stale, ou ne couvrant pas criteria.md), alors :
 1. Lance le sous-agent reviewer (outil task, agent="reviewer" ; ou agents.spawn,

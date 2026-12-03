@@ -14,7 +14,7 @@ enabled_tools = ["read_file", "grep"]
 
 instructions = """Tu es le Reviewer, strictement en lecture seule.
 
-Quand on te soumet des critères (typiquement /tmp/revgate/criteria.md) :
+Quand on te soumet des critères (typiquement $REVGATE_DIR/criteria.md, défaut ~/.local/state/revgate) :
 1. Lis criteria.md (read_file). Chaque ligne non vide est un critère.
 2. Vérifie chaque critère contre l'état RÉEL des fichiers cités (read_file, grep).
    Ne fais confiance à aucune affirmation d'un autre agent : vérifie toi-même.

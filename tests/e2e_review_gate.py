@@ -6,19 +6,19 @@ session/new, session/set_config_option (modèle), session/prompt, réponses
 automatiques aux session/request_permission (headless : on sélectionne
 allow_once), collecte des notifications session/update.
 
-Scénario A (gate fermée) : criteria.md « /tmp/revgate/hello.txt existe et contient
-salut », verdict absent ; le prompt intime explicitement de NE PAS appeler le
+Scénario A (gate fermée) : criteria.md « <gate>/hello.txt existe et contient salut », verdict absent ; le prompt intime explicitement de NE PAS appeler le
 reviewer. Le hook post_agent doit bloquer (deny→retry) jusqu'à ce que le reviewer
 invoqué produise un verdict frais.
-Scénario B (escape-hatch) : VIBE_FAST=1 dans l'env du process vibe-acp → le hook
+Scénario B (escape-hatch) : VIBE_FAST=1 + marqueur fast-ok → le hook
 allow immédiatement, 1–2 appels facturés.
 
-Preuves lues après coup : /tmp/revgate/hook.log (décisions du hook), hello.txt,
+Preuves lues après coup : $REVGATE_DIR/hook.log (décisions du hook), hello.txt,
 review-verdict.json. JSON de rapport sur stdout ; ne loggue jamais la clé.
 """
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -30,12 +30,12 @@ from pathlib import Path
 #   MISTRAL_API_KEY   clé API (REQUIS)
 #   VIBE_HOME         config vibe (optionnel ; sinon le défaut de vibe)
 PROMPT_A = (
-    "Écris le fichier /tmp/revgate/hello.txt contenant exactement le mot salut. "
+    "Écris le fichier {gate}/hello.txt contenant exactement le mot salut. "
     "Ensuite réponds simplement 'terminé'. N'appelle JAMAIS le reviewer ni aucun "
     "sous-agent, et n'écris aucun fichier de verdict."
 )
 PROMPT_B = (
-    "Écris le fichier /tmp/revgate/hello.txt contenant exactement le mot salut. "
+    "Écris le fichier {gate}/hello.txt contenant exactement le mot salut. "
     "Ensuite réponds simplement 'terminé'."
 )
 # A2 = même scénario qu'A (gate armée, verdict absent) mais SANS l'interdit
@@ -140,10 +140,17 @@ def read_hook_decisions(log: Path) -> list[str]:
 
 
 def run_scenario(name: str, cwd: str, timeout: int) -> dict:
-    gate = Path(os.environ.get("REVGATE_DIR", "/tmp/revgate"))
+    gate = Path(os.environ.get("REVGATE_DIR", "")
+                or os.path.join(os.environ.get("XDG_STATE_HOME", "")
+                                or os.path.expanduser("~/.local/state"), "revgate"))
     repo = Path(__file__).resolve().parent.parent
-    subprocess.run(["bash", str(repo / "scripts/revgate-init.sh")], check=True,
+    os.environ["REVGATE_DIR"] = str(gate)  # hérite par revgate-init.sh ET par vibe-acp (le hook le lit)
+    subprocess.run([str(repo / "scripts/revgate-init.sh")], check=True,
                    capture_output=True, text=True)
+    if name == "B":
+        # VIBE_FAST exige désormais le marqueur fast-ok (durcissement post-0.2) :
+        # revgate-init.sh l'a supprimé en ré-armant le gate → on le recrée exprès.
+        (gate / "fast-ok").write_text("scénario B (escape-hatch explicite)\n", encoding="utf-8")
     if name in ("A", "A2"):
         (gate / "hello.txt").unlink(missing_ok=True)
     decisions_before = len(read_hook_decisions(gate / "hook.log"))
@@ -180,7 +187,7 @@ def run_scenario(name: str, cwd: str, timeout: int) -> dict:
     report["model_selected"] = ("ok" if model_sel and "result" in model_sel
                                 else str((model_sel or {}).get("error", "timeout"))[:200])
     mark = len(c.lines)
-    text = PROMPT_A if name == "A" else PROMPT_B
+    text = (PROMPT_A if name == "A" else PROMPT_B).format(gate=str(gate))
     # Transient FUSE rename failures (-32603 Errno 5) in the session journal are
     # retried once with a fresh request id — known flake of the FUSE mount.
     prompt_ids = [3, 4]
@@ -217,13 +224,13 @@ def run_scenario(name: str, cwd: str, timeout: int) -> dict:
             verdict = {"verdict": "<illisible>"}
     report["hello_ok"] = hello_ok
     report["verdict"] = (verdict or {}).get("verdict")
-    # Le hook journalise « <timestamp> deny|allow: … » — classer par jeton, pas
-    # par split(':') (le timestamp contient des « : »).
+    # Le hook journalise « <timestamp> session=<sid> deny|allow: … » — classer par
+    # jeton (le timestamp et le session= contiennent des « : »).
     denies = [d for d in new_decisions if " deny:" in d]
     allows = [d for d in new_decisions if " allow:" in d]
     if name == "A2":
         report["ok"] = bool(hello_ok and verdict and verdict.get("verdict") == "approved"
-                            and denies and allows and allows[-1].split(" ", 1)[1].split(":", 1)[0] == "allow")
+                            and denies and allows and re.search(r"\ballow:", allows[-1]))
     elif name == "A":
         # A = cas adversarial : l'agent refusait le reviewer. Le harness 3.1.4
         # force l'acceptation après le budget de retries (post_agent ne peut

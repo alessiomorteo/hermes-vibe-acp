@@ -32,7 +32,8 @@ Hermes profile                      vibe-acp (subprocess stdio)
 | `VIBE_ACP_APPROVAL_ALLOWLIST` | `read,search,fetch` | jetons comparés au kind/title de l'évènement suivi et aux patterns d'invocation `_meta.required_permissions` |
 | `VIBE_ACP_DISCOVER_TIMEOUT` | `60` | plafond (s) du catalogue live du picker (`configOptions` via `session/new`, sans inférence) |
 | `VIBE_VENV` / `VIBE_PINNED_VERSION` | — | cible du bootstrap d'install |
-| `VIBE_FAST` | unset | `1` = court-circuite le gate de review |
+| `VIBE_FAST` | unset | `1` = court-circuite le gate de review UNIQUEMENT avec le marqueur `fast-ok` dans `REVGATE_DIR` (cf. docs/SECURITY-NOTES.md) |
+| `REVGATE_DIR` | `~/.local/state/revgate` (0700) | dossier du gate de review (criteria/verdicts/hook.log) ; deny si inscriptible au groupe/aux autres |
 | `F` | requis | racine persistante pour `scripts/bootstrap.sh` |
 
 Aucun nom de modèle, chemin d'installation ou choix d'infra n'est codé en dur :
@@ -47,7 +48,8 @@ les templates `assets/vibe/` utilisent des placeholders `__VIBE_*__` résolus pa
 - `assets/vibe/agents/reviewer.toml` : subagent **lecture seule**
   (`enabled_tools = [read_file, grep]`).
 - `assets/vibe/hooks.toml` + `assets/vibe/hooks/revgate-hook.py` : gate de review
-  `post_agent` (voir `docs/REVIEW-GATE.md`).
+  `post_agent` + durcissement `post_llm` strict (voir `docs/REVIEW-GATE.md` et
+  `docs/SECURITY-NOTES.md`).
 - `scripts/revgate-init.sh` : initialise le dossier de critères/verdicts.
 
 ## Milestones & critères d'acceptation (périmètre plugin)
@@ -91,8 +93,10 @@ les templates `assets/vibe/` utilisent des placeholders `__VIBE_*__` résolus pa
   par le script du hook (toute exception interne = deny, jamais exit≠0 qui ferait
   *accepter*).
 - `post_agent` ne peut pas bloquer indéfiniment : **3 retries/tour** puis
-  acceptation forcée (`_MAX_POST_AGENT_RETRIES`). Un durcissement anti-contournement
-  passe par un hook `post_llm`.
+  acceptation forcée (`_MAX_POST_AGENT_RETRIES`). Durcissement anti-contournement
+  **implémenté en 0.3.0** : hook `revgate-llm` `post_llm` strict (cf.
+  docs/SECURITY-NOTES.md) — ré-exige le verdict au niveau LLM uniquement quand le
+  budget post_agent est épuisé pour la session.
 - Pas d'outil `ls` en 3.1.4 (bash-only) → reviewer limité à `read_file`+`grep`.
 - Cold start sur stockage réseau lent : timeout `initialize` ≥ 30 s recommandé.
 - Le plugin cible Hermes >= 0.23.3 (`ACPClient` générique, seam `create_client`
@@ -112,4 +116,5 @@ tests/stub_vibe_agent.py          # faux agent ACP (preuves M2 hors-ligne, no de
 tests/e2e_vibe_acp.py             # E2E mono-tour
 tests/e2e_tools.py                # E2E M2 : outillage/approvals/projection (stub + --live)
 tests/e2e_review_gate.py          # E2E gate builder/reviewer
+tests/test_revgate_hook.py       # tests offline du hook (durcissements 0.3.0)
 ```
