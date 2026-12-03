@@ -19,10 +19,17 @@ SRC="$REPO/assets/vibe"
 mkdir -p "$VIBE_HOME/agents" "$VIBE_HOME/hooks"
 
 RV_MODEL="${VIBE_REVIEW_AGENT_MODEL:-$VIBE_ACP_MODEL}"
-sub() { sed -e "s|__VIBE_HOME__|$VIBE_HOME|g" \
-           -e "s|__VIBE_ACP_MODEL__|$VIBE_ACP_MODEL|g" \
-           -e "s|__VIBE_REVIEW_MODEL__|$VIBE_REVIEW_MODEL|g" \
-           -e "s|__VIBE_REVIEW_AGENT_MODEL__|$RV_MODEL|g" "$1"; }
+# Échappement sed du remplacement : sans cela, un |, un & ou un \ dans une valeur
+# d'env (chemin, id de modèle) casse ou corrompt la config installée.
+sed_escape() { printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g'; }
+E_VIBE_HOME="$(sed_escape "$VIBE_HOME")"
+E_ACP_MODEL="$(sed_escape "$VIBE_ACP_MODEL")"
+E_REVIEW_MODEL="$(sed_escape "$VIBE_REVIEW_MODEL")"
+E_RV_MODEL="$(sed_escape "$RV_MODEL")"
+sub() { sed -e "s|__VIBE_HOME__|$E_VIBE_HOME|g" \
+           -e "s|__VIBE_ACP_MODEL__|$E_ACP_MODEL|g" \
+           -e "s|__VIBE_REVIEW_MODEL__|$E_REVIEW_MODEL|g" \
+           -e "s|__VIBE_REVIEW_AGENT_MODEL__|$E_RV_MODEL|g" "$1"; }
 
 sub "$SRC/config.toml" > "$VIBE_HOME/config.toml"
 sub "$SRC/agents/builder.toml" > "$VIBE_HOME/agents/builder.toml"

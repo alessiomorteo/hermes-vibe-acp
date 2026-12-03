@@ -163,7 +163,11 @@ PROMPT_LIVE = ("Crée dans le dossier courant le fichier hello.txt contenant exa
 def scenario_live(mod, name: str, approval: str | None, expect: str,
                   prompt: str = PROMPT_LIVE) -> dict:
     """expect: 'selected' (politique allow) | 'cancelled' (défaut headless)."""
-    env = {"VIBE_ACP_APPROVAL": approval or "", "VIBE_FAST": "1",  # escape-hatch du gate M3, hors périmètre M2
+    # Gate hors périmètre M2 : on isole REVGATE_DIR sur un dossier sans criteria
+    # (gate inactive) plutôt que de poser VIBE_FAST=1, qui exige désormais le
+    # marqueur fast-ok (cf. docs/SECURITY-NOTES.md).
+    env = {"VIBE_ACP_APPROVAL": approval or "",
+           "REVGATE_DIR": str(WORK / "revgate-off"),
            "MISTRAL_API_KEY": required_env("MISTRAL_API_KEY"),
            "VIBE_HOME": os.environ.get("VIBE_HOME", ""),
            "VIBE_ACP_MODEL": os.environ.get("VIBE_ACP_MODEL", "")}

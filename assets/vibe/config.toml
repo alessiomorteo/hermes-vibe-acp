@@ -38,5 +38,9 @@ default_agent = "builder"
 
 # Headless ACP : pas d'humain pour les demandes d'approbation ; le contrôle vient
 # du gate reviewer (hooks.toml), pas des prompts d'approval.
-# Valeurs valides : ask | accept-edits | smart-approve | auto-approve.
-default_approval_policy = "auto-approve"
+# smart-approve : auto-approuve les opérations sûres, demande pour les risquées.
+# En headless, une demande d'approbation remonte au client Hermes
+# (VIBE_ACP_APPROVAL=cancel par défaut → refus propre, jamais de hang).
+# Durcissement vs upstream (cf. docs/SECURITY-NOTES.md) : auto-approve retiré du
+# défaut. Valeurs valides : ask | accept-edits | smart-approve | auto-approve.
+default_approval_policy = "smart-approve"

@@ -25,7 +25,7 @@ hermes -p <profil> --provider vibe-acp --model <modele-economique> -z "ping"
 ```
 
 Détails : [docs/SETUP.md](docs/SETUP.md) · Gate de review : [docs/REVIEW-GATE.md](docs/REVIEW-GATE.md) · Multi-paquets/parallelisme : [docs/MULTI-PACKET.md](docs/MULTI-PACKET.md) ·
-Spécification & pièges connus : [SPEC.md](SPEC.md)
+Spécification & pièges connus : [SPEC.md](SPEC.md) · Durcissements sécurité vs upstream : [docs/SECURITY-NOTES.md](docs/SECURITY-NOTES.md)
 
 ## Tests
 
@@ -34,7 +34,8 @@ python tests/acp_probe.py            # sonde handshake ACP (sans appel facture)
 python tests/e2e_tools.py            # M2 outillage/approvals sur stub ACP (sans appel facture)
 python tests/e2e_tools.py --live     # idem sur le vrai vibe-acp (appels facturés)
 python tests/e2e_vibe_acp.py         # E2E mono-tour (1 appel facture)
-python tests/e2e_review_gate.py --scenario B   # gate court-circuite (VIBE_FAST)
+python tests/test_revgate_hook.py    # tests offline du hook (0 dependance, 0 appel)
+python tests/e2e_review_gate.py --scenario B   # gate court-circuite (VIBE_FAST + fast-ok)
 ```
 
 ## Licence

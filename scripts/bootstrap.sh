@@ -91,7 +91,16 @@ fi
 
 # ── 5. smoke : vibe-acp --help via le PATH $F/bin ───────────────────────────
 PATH="$BIN:$PATH" vibe-acp --help >/dev/null 2>&1 || fail "vibe-acp --help échoue via $BIN"
-log "OK vibe-acp résolu via $BIN"
+VIBE_ACP_PATH="$(PATH="$BIN:$PATH" command -v vibe-acp)" || fail "vibe-acp introuvable via $BIN"
+log "OK vibe-acp résolu : $VIBE_ACP_PATH"
+# Durcissement (cf. docs/SECURITY-NOTES.md) : le plugin lance `vibe-acp` depuis le
+# PATH. Un binaire inscriptible par d'autres (ou étranger) serait substituable.
+if find "$VIBE_ACP_PATH" -maxdepth 0 -perm -go=w -print -quit 2>/dev/null | grep -q .; then
+  fail "vibe-acp ($VIBE_ACP_PATH) est inscriptible par le groupe/les autres — corrigez (chmod go-w) avant utilisation"
+fi
+if ! find "$VIBE_ACP_PATH" -maxdepth 0 -user "$(id -un)" -print -quit 2>/dev/null | grep -q .; then
+  log "ATTENTION : vibe-acp ($VIBE_ACP_PATH) n'appartient pas à $(id -un) — vérifiez que ce binaire est bien celui du venv"
+fi
 
 # ── 6. installation du plugin (idempotent) dans chaque home qui le scanne ────
 # $F/plugins/model-providers        : home HERMES_HOME à la racine F
